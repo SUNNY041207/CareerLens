@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+.env
+data/raw/
+data/processed/
+data/resumes/
+*.docx
+*.pdf
+web/node_modules/
+web/dist/
+*.log
+*.sqlite3*
+*.duckdb*
+*.zip
+.workbuddy/
+.codebuddy/

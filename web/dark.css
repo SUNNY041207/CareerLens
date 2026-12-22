@@ -1,0 +1,18 @@
+html[data-theme=dark]{color-scheme:dark;--surface:#162932;--bg:#0f1e26;--soft:#213842;--line:#2c424d;--ink:#e4f2f5;--muted:#a4bac4;--primary:#5bd9be;--tint:#163f40;--bar:#25404a}
+[data-theme=dark] :is(.card,.filters,.outline,.desk input,.desk select,.desk textarea,.market select,.copy select,textarea,option){background:var(--surface);color:var(--ink);border-color:var(--line)}
+[data-theme=dark] .cover{background:linear-gradient(119deg,#153a3d 10%,#16474b 58%,#237176)}
+[data-theme=dark] .sky{opacity:.55}
+[data-theme=dark] .intro h1,[data-theme=dark] .suggest button{color:var(--ink)}
+[data-theme=dark] .finder{border-color:#397271}
+[data-theme=dark] .intro h1 span{color:var(--primary)}
+[data-theme=dark] .solid{background:#08786b;color:white}
+[data-theme=dark] main:before{background:linear-gradient(180deg,#123438,var(--bg))}
+[data-theme=dark] :is(.stamp,.suggest,.hero p,.company,.meta,.seen,.desk p,.copy p,.chips span,.tabs button,.skillset strong,nav button,.stats,.desk .history p){color:var(--muted)}
+[data-theme=dark] :is(.history,.chips span,.snapshot,.notice,.evidence,.market .notice,.answer,.dbstats){color:var(--ink);background:var(--soft);border-color:var(--line)}
+[data-theme=dark] :is(.avatar,.chosen,.on,.desk .message,.desk .timeline span,.chosen .chips span,.skillset span){background:var(--tint);color:var(--primary)}
+[data-theme=dark] .chosen{color:var(--ink);border-color:var(--primary)}
+[data-theme=dark] .desk .welcome p{color:#edfffe}
+[data-theme=dark] .desk :is(.failed,.danger){color:#ffafa0}
+[data-theme=dark] .tabs button:last-child:not(.active){color:#c7b4ff}
+[data-theme=dark] .overlay{background:#0008}
+

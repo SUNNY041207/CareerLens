@@ -1,0 +1,33 @@
+PRAGMA journal_mode=WAL;
+BEGIN;
+CREATE TABLE IF NOT EXISTS users(
+    id INTEGER PRIMARY KEY, username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    password_hash TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS sessions(
+    digest TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,
+    expires INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires);
+CREATE TABLE IF NOT EXISTS profiles(
+    user_id INTEGER PRIMARY KEY REFERENCES users ON DELETE CASCADE,
+    resume TEXT NOT NULL, city TEXT NOT NULL, kind TEXT NOT NULL, target TEXT NOT NULL,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS applications(
+    user_id INTEGER NOT NULL REFERENCES users ON DELETE CASCADE, job_id TEXT NOT NULL,
+    title TEXT NOT NULL, company TEXT, stage TEXT NOT NULL CHECK(stage IN ('收藏','已投递','面试','已获录用','已结束')),
+    note TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY(user_id,job_id));
+CREATE TABLE IF NOT EXISTS application_events(
+    id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL,job_id TEXT NOT NULL,stage TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(user_id,job_id) REFERENCES applications(user_id,job_id) ON DELETE CASCADE);
+CREATE INDEX IF NOT EXISTS user_events ON application_events(user_id,job_id,id);
+CREATE TABLE IF NOT EXISTS recommendations(
+    id INTEGER PRIMARY KEY,user_id INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,
+    query TEXT NOT NULL, results TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX IF NOT EXISTS user_reports ON recommendations(user_id,id);
+CREATE TABLE IF NOT EXISTS report_turns(
+    id INTEGER PRIMARY KEY,report_id INTEGER NOT NULL REFERENCES recommendations ON DELETE CASCADE,
+    question TEXT NOT NULL, answer TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX IF NOT EXISTS report_history ON report_turns(report_id,id);
+PRAGMA user_version=1;
+COMMIT;
