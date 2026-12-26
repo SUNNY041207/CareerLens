@@ -66,6 +66,7 @@ def check(url):
         page.set_viewport_size({'width':1320,'height':900})
         click('技能聚类')
         page.locator('.bucket').first.wait_for(timeout=45000)
+        page.screenshot(path=str(ROOT/'data/processed/analysis-v0.png'),full_page=True,animations='disabled')
         assert page.locator('.scores button').count()==7
         page.locator('.scores button').last.click()
         assert page.locator('.bucket').count()==8

@@ -15,7 +15,7 @@
 - 工作区：`C:\Users\Liu\OneDrive\桌面\大数据应用综合实习 II`（路径含空格与中文，命令行请加引号）。
 - Python：优先使用项目虚拟环境 `.venv\Scripts\python.exe`（Python 3.13，依赖已安装）。
 - Node：`npm.cmd --prefix web ...`（Node 22/24，`web/node_modules` 与 `web/dist` 已存在，但均被 `.gitignore` 忽略）。
-- 全量测试：`.\.venv\Scripts\python.exe -m unittest discover -v`（**33 项**，约 20 秒；其中 `test_feed_switch` 依赖本机可选的 2026-12-22 快照，缺失时按设计跳过）。
+- 全量测试：`.\.venv\Scripts\python.exe -m unittest discover -v`（**36 项**，约 20 秒；其中 `test_feed_switch` 依赖本机可选的 2026-12-22 快照，缺失时按设计跳过）。
 - 前端类型检查 + 构建：`npm.cmd --prefix web run build`。
 - 浏览器端到端（Edge + Playwright，使用临时数据目录，不碰真实个人库）：`.\.venv\Scripts\python.exe scripts/check_ui.py`，成功输出 `Browser flow passed`。
 - 自动退出测试（可选）：`.\.venv\Scripts\python.exe scripts/check_exit.py`。
@@ -57,7 +57,7 @@
 ## 已知待办与约束
 
 1. 课程报告：`实践报告-雏形.md` 的第七章 AI 使用说明有 `【待补】`，需要学生本人填写真实工具、环节、占比与个人贡献，并导出 PDF 套用 `大数据应用综合实习II 报告封面.docx`（封面已填姓名/学号）。**不要编造 AI 使用占比或虚假文献。**
-2. 文档口径：`README.md` 与 `docs/数据库与验收.md` 开发记录目前仅写“Codex 参与……”。若实际还使用了其他 AI 工具，应按事实统一更新，保证报告与仓库一致。
+2. 开发记录已列出 Codex 与 WorkBuddy 的分工。个人贡献与使用程度仍应由本人核实。
 3. 旧版源码包已归档到 `archive/`（未进 git）；当前交付包 `CareerLens-1.3-source.zip`（本地，未进 git）。若改动源码/文档后需要重新打包，保持只打源码与文档，不带 `data/`、`web/node_modules/`、`web/dist/`、`.venv/`、`__pycache__/`、`*.zip`。
 4. 修改后最低验证：`unittest discover` 全部通过、`npm --prefix web run build` 通过、如涉及 UI 再跑 `scripts/check_ui.py`；随后更新文档、提交并推送到 `origin main`。
 5. 推荐/聚类尚未进行人工标注评估，保持“仅供探索/需人工核对”的文案；不要把它们表述为录用概率或确定职业分类。

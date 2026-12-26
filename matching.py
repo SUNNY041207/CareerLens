@@ -1,5 +1,6 @@
 """Two-stage local retrieval. Source text is never sent to a model here."""
 from collections import Counter
+import re
 from scripts.skills import extract
 
 
@@ -21,12 +22,26 @@ def distribution(rows,source,where,args):
     return rows(sql,args)[0]
 
 
-def recommend(rows,p):
+def title_patterns(resume):
+    """Bound each RE2 expression. Only alphanumerics enter the pattern."""
+    terms = set()
+    for token in re.findall(r'[一-鿿]+|[a-z0-9]{2,}', resume.lower()):
+        if token.isascii():
+            terms.add(token[:48])
+        else:
+            terms.update(token[i:i+2] for i in range(len(token)-1))
+    ordered = sorted(terms, key=lambda t: (-len(t), t))
+    if len(ordered) > 1024:
+        ordered = [ordered[i * len(ordered) // 1024] for i in range(1024)]
+    return ['|'.join(ordered[i:i+256]) for i in range(0, len(ordered), 256)]
+
+
+def recommend(rows,p, *, baseline=False):
     from sklearn.feature_extraction.text import TfidfVectorizer
     skills=sorted(extract(p.resume))
     result=dict(skills=skills,total=0,candidates=0,items=[],gaps=[])
     filters=['has_text']
-    args=[skills]
+    args=[]
     if p.city:
         filters.append('list_contains(cities,?)')
         args.append(p.city)
@@ -37,16 +52,31 @@ def recommend(rows,p):
     for word in p.target.lower().split():
         filters.append('(contains(lower(title),?) or contains(lower(title),?))')
         args.extend([word,aliases.get(word,word)])
-    data=rows(f"""WITH candidates AS (
+    # Interleave title and skill rankings so a generic skill cannot crowd out text hits.
+    patterns = [] if baseline else title_patterns(p.resume)
+    if not baseline and not patterns and not skills:
+        return result
+    title_score = ' + '.join("len(list_distinct(regexp_extract_all(lower(title), ?)))"
+                             for _ in patterns) or '0'
+    rank = 'title_hits DESC,len(hits) DESC,last_seen DESC,job_id'
+    if baseline:
+        rank = 'len(hits) DESC,last_seen DESC,job_id'
+    elif skills:
+        rank = """least(row_number() over(order by len(hits) desc,title_hits desc,last_seen desc,job_id),
+                        row_number() over(order by title_hits desc,len(hits) desc,last_seen desc,job_id)),
+                  len(hits) DESC,title_hits DESC,last_seen DESC,job_id"""
+    data=rows(f"""WITH pool AS (
         SELECT j.job_id,title,company,cities,education,recruit_type,skills,
-            list_intersect(skills,?::varchar[]) AS hits, count(*) OVER() AS available
+            list_intersect(skills,?::varchar[]) AS hits, last_seen, {title_score} AS title_hits, count(*) OVER() AS available
         FROM search_jobs j JOIN skill_profiles USING(job_id)
         WHERE {' AND '.join(filters)}
-        ORDER BY len(hits) DESC,last_seen DESC,job_id LIMIT 300
+    ), candidates AS (
+        SELECT * EXCLUDE(last_seen,title_hits) FROM pool
+        ORDER BY {rank} LIMIT 300
     )
     SELECT c.*,left(concat_ws(' ',d.requirements,d.description),4000) AS body
     FROM candidates c JOIN job_snapshot d USING(job_id)
-    ORDER BY c.job_id""",args)
+    ORDER BY c.job_id""",[skills,*patterns,*args])
     if not data:
         return result
     result.update(total=data[0]['available'],candidates=len(data))
@@ -54,7 +84,12 @@ def recommend(rows,p):
     features=TfidfVectorizer(analyzer='char',ngram_range=(2,3),sublinear_tf=True,max_features=40000)
     matrix=features.fit_transform(docs)
     similarities=(matrix[1:] @ matrix[0].T).toarray().ravel()
+    evidence_terms = [re.compile(pattern) for pattern in patterns]
     for job,sim in zip(data,similarities):
+        if not baseline and not job['hits']:
+            text = (job['title'] + ' ' + job['body']).lower()
+            if not any(pattern.search(text) for pattern in evidence_terms):
+                sim = 0.0
         job.pop('body')
         job.pop('available')
         hits=sorted(job['hits'])
