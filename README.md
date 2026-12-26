@@ -1,78 +1,117 @@
-# 职镜 CareerLens · 招聘大数据分析与智能求职平台
+# 职镜 CareerLens
 
-1.3 本地版。[数据更新与回滚](docs/数据更新与回滚.md)。[新版功能、复核路径与后续计划](docs/完整产品路线.md)。前端使用 Vue 3、TypeScript、ECharts，后端使用 FastAPI，招聘分析与个人业务分别存储在 DuckDB 和 SQLite。默认仅监听本机。普通检索、统计、技能聚类、简历匹配、跟踪和历史记录可离线使用。
+职镜是运行在 Windows 本机的招聘数据分析与求职平台。可以按城市、岗位和技能检索招聘信息，比较城市与薪资分布，根据简历生成岗位推荐，并记录投递进度。
 
-## 1.3 推荐修订
+**首次部署运行 `setup.cmd`，安装成功后运行 `start.cmd`。** 前端由后端统一提供，无需单独启动前端服务器，也无需安装 DuckDB 或 SQLite 服务。检索、统计、技能聚类和简历推荐均不依赖大模型。
 
-先按城市、方向和招聘类型过滤。截取 300 个候选前，同时考虑简历与职位标题的用词以及共同技能。方向留空且未命中词典时按标题匹配优先。详情见[数据库与验收](docs/数据库与验收.md)。Codex 和 WorkBuddy 参与实现、调试和文档整理。
+## 1. 准备环境
 
-运行 `.\.venv\Scripts\python.exe scripts/eval_recommend.py` 可在临时 V0 环境比较新旧算法。三份模拟简历的候选标题包含“护士”“法务”“Java”的条数分别由 0、2、98 增至 42、71、248。该指标只反映标题覆盖，不能用于推断录用概率或整体准确率。
+准备一台可联网的 Windows 电脑，使用有写入权限的目录存放项目。首次安装需要下载依赖和约 220 MiB 的压缩数据，解压与构建数据库还需额外空间，建议预留数 GB。
 
-## 数据更新与版本回滚
+| 工具 | 建议版本 | 用途 |
+| --- | --- | --- |
+| [Python](https://www.python.org/downloads/windows/) | 3.13，64 位，包含 tkinter 和 pip | 后端、数据处理和桌面启动器 |
+| [Node.js](https://nodejs.org/en/download) | 24，包含 npm | 安装前端依赖、构建网页 |
 
-本机当前使用 V1（2026-12-22），可检索 302,312 条岗位。内置 V0（2026-12-21）仍保留。首次安装源码后从 V0 开始，版本号按本机发布顺序递增。
+如果拿到的是源码压缩包，请先完整解压。打开包含 `setup.cmd`、`start.cmd` 和 `web` 的目录，在资源管理器地址栏输入 `powershell` 并回车。以下命令均在该目录执行。
 
-登录首个本机账号后打开「求职中心 → 数据更新」。可导入 CSV、XLSX、JSON、JSONL，查看版本差异，切回历史版本，或手动从 Job Radar 获取并发布在线快照。收件箱自动导入默认关闭，只在职镜服务运行时检查。个人库与更新库分别管理，完整备份请查看[数据更新与回滚](docs/数据更新与回滚.md)。
+```powershell
+python --version
+python -c "import tkinter, venv; print('Python OK')"
+node --version
+npm.cmd --version
+```
 
-## 在这台电脑上使用
+如果找不到命令，请检查 Python 和 Node.js 是否已加入 PATH，安装完成后重新打开 PowerShell。
 
-双击 Windows 桌面上的 **职镜 CareerLens**。首次启动会显示控制窗口，服务就绪后自动打开默认浏览器。若已在运行，再次双击只会打开网页。无需打开 Codex 或代码编辑器。
+## 2. 首次部署
 
-- 控制窗口可最小化。关闭最后一个职镜网页后开始 30 秒倒计时，重新打开网页会取消退出。保留任意一个正常连接的职镜页面即可继续运行，切换标签、最小化或长时间阅读不会触发退出。点击「停止服务并退出」或关闭控制窗口可手动停止。服务会等待进行中的请求结束，处理模型任务时可能需要更长时间。
-- 启动器通过每个职镜页面自己的 WebSocket 连接判断页面是否仍在。其他程序的普通 HTTP 连接、健康检查和接口文档页不会阻止退出。若浏览器没有成功打开，启动器会在约 60 秒后退出。浏览器崩溃或断网时，倒计时从服务检测到连接断开时开始。Ollama 为独立应用，不随职镜退出。
-- 已保存的信息保存在本地数据库文件中。停服务不会清空已保存的数据。未保存的表单内容可能在关页后丢失。
-- 也可在服务运行时访问 [职镜](http://127.0.0.1:8765/)。桌面快捷方式指向当前项目的虚拟环境和 launcher.py。移动项目后，在新目录完成环境配置，再用 PowerShell 运行 `.\scripts\desktop.ps1` 重建快捷方式。
-- 备用入口 [start.cmd](start.cmd) 使用相同的启动器和自动退出规则。直接运行 uvicorn api:app 仅用于开发调试，不会自动退出。
+```powershell
+.\setup.cmd
+```
 
-查看 [数据库统计](http://127.0.0.1:8765/api/health)、[接口文档](http://127.0.0.1:8765/docs) 和 [表关系与验收说明](docs/数据库与验收.md)。
+安装脚本依次创建 `.venv`、安装 Python 依赖、下载并校验数据、生成分析数据库、安装前端依赖、构建网页并运行自动化测试。处理招聘正文时可能较久，请保留窗口，等待脚本结束。
 
-1. **首页与岗位探索** 首页提供搜索、招聘类型、城市榜和高频技能入口。登录后可以查看求职进度。导航栏的月亮和太阳按钮切换主题。进入岗位探索默认不限城市、类型和关键词。关键词按空格拆分，默认查标题和公司，也可以包含招聘正文。近 7 天按快照日期回溯。打开原始链接核实岗位状态。
-2. **技能分析** 按全部筛选结果中有正文的岗位计算词典提及率。点开技能查看三条以内的原句，点击原句回到岗位。单岗简历对照仅在浏览器中进行。
-3. **求职中心** 注册本机账号，输入经历或导入文字版 PDF、DOCX、UTF-8 TXT。每份文件最大 5 MB，PDF 最多 12 页，不含 OCR。选择城市、类型和方向，点击生成推荐报告。简历全文仅在点击保存后入库。报告和追问自动保存，可一并清除。建议使用脱敏文本。
-4. **收藏与投递** 登录后可从岗位详情或报告收藏。求职中心的投递进度支持记录已投递、面试、已获录用、已结束和备注。状态由本人更新，系统不代投。切换到旧版本或岗位移出当前快照后，已有投递记录仍可更新阶段与备注，查看原岗位时会提示该岗位已移出。旧版浏览器收藏可从同一浏览器的投递进度页手动导入。
-5. **市场洞察** 可筛选岗位分布、比较两个城市、查看技能聚类，并从图表进入岗位列表。四个页签均支持导出汇总 CSV。薪资分析根据 BOSS 历史样本，按计薪单位分开计算有效薪资区间中点的中位数及四分位数。悬停图表查看组内样本数。日薪不转换为月薪。额外薪资月数不计入，394 条未解析记录不参与分位数统计。
-6. **技能聚类** 对当前版本中至少提及 3 项词典技能的岗位，用归一化的技能向量做 K-Means（K 从 2 到 8），在同一批最多 2,000 个抽样岗位上比较轮廓系数，默认选中最高者。若某些 K 出现空簇或抽样无法形成有效分组，页面会注明未纳入比较的分组数。可查看各组的高频特征技能、组内提及率与全样本提及率的差值、两项技能同时提及的岗位数，以及代表岗位和随机核对岗位。支持导出实验数据表和 K 组人工核对表。首次计算需要几秒，结果按数据版本缓存；版本在计算期间变化时会提示重新加载。分组仅用于探索，组间技能有重叠，不代表确定性的职业分类。
+看到 `Ready. Run start.cmd to open CareerLens.` 即表示安装完成。首次安装若缺少可选的增量快照，相关测试会显示 `skipped`，不影响基础版本运行。
 
-## 数据与部署
+如果安装在数据下载或校验阶段中断，请按下方[手动准备数据](#manual-data)处理。其他错误见[常见问题](#troubleshooting)。
 
-当前电脑已完成构建。业务数据库默认在 %LOCALAPPDATA%\CareerLens\personal.sqlite3，可用 CAREERLENS_HOME 设定存储目录。分析库在 data/processed/career.duckdb。账号密码使用 Argon2id，个人资料为明文。本机其他拥有文件访问权限的人可以读取资料，不应直接开放公网。备份命令与恢复说明见[数据库文档](docs/数据库与验收.md)。
+## 3. 启动、验证与停止
 
-新环境建议安装 Python 3.13 和 Node.js 24，停止旧服务后运行 [setup.cmd](setup.cmd)，依次安装 Python 依赖、校验或尝试下载固定输入、重建数据库、构建前端和运行接口测试。原始数据与个人数据库均未打入源码包。上游可能轮换快照或需要登录，若无法下载，请在使用许可范围内将以下三个同版文件放进 data/raw/research，再执行 setup.cmd。脚本校验 SHA-256，不会用其他版本冒充原快照。详见[数据源调研](docs/招聘数据源深度调研.md)。
+双击 `start.cmd` 或执行以下命令。以后每次使用只需这一步。
 
-- [Job Radar 岗位](https://github.com/lijiaqi-AI-Product-Manager/job_radar/releases/download/data-latest/3e917a77090ac484b9d0-jobs.db.gz)和[正文](https://github.com/lijiaqi-AI-Product-Manager/job_radar/releases/download/data-latest/bc590ba52a37c10ebd49-jd_text.rows.jsonl.xz)保留原文件名。380,319 条记录中，排除关闭及明确过期记录后为 301,546 条。没有截止日的记录保留，实际可投状态待核实。
-- [BOSS 样本](https://www.kaggle.com/datasets/jeanshendev/boss-zhipin-sample-data)下载的 ZIP 包命名为 boss.zip。109,986 条记录具有明显地区限量采样特征，无逐条发布日期。仅用于薪资样本分析，不能按数量推断城市热度。
-
-手动安装与启动可在项目根目录依次执行以下 PowerShell 命令。
-
-~~~powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe scripts/fetch_data.py
-.\.venv\Scripts\python.exe scripts/build_data.py
-npm.cmd --prefix web ci
-npm.cmd --prefix web run build
-.\.venv\Scripts\python.exe -m unittest discover -v
+```powershell
 .\start.cmd
-~~~
+```
 
-浏览器测试使用 Microsoft Edge 与 Playwright，在临时目录创建测试账号并启动独立端口，截图写入 data/processed。可选测试如下。
+启动器会打开控制窗口和默认浏览器。如果网页没有自动打开，请在服务启动后访问 [http://127.0.0.1:8765/](http://127.0.0.1:8765/)。默认仅允许本机访问。
 
-~~~powershell
-.\.venv\Scripts\python.exe -m pip install playwright==1.66.1
-.\.venv\Scripts\python.exe scripts/check_ui.py
-.\.venv\Scripts\python.exe scripts/check_exit.py
-~~~
+首次运行可以按以下步骤检查部署结果。
 
-## 可选模型
+1. **检查数据。** 打开首页。基础快照 V0（2026-12-21）应显示 301,546 个可检索岗位。也可以在浏览器打开 [健康检查接口](http://127.0.0.1:8765/api/health)，核对 `searchable` 为 `301546`、`salary_samples` 为 `109986`。
+2. **检查查询。** 进入“市场洞察 → 岗位分布”，选择深圳、实习、Python。V0 应有 555 个岗位，其中 295 个同时提及 C++。更新数据后数字可能变化。
+3. **检查个人功能。** 在“求职中心”注册本机账号，输入一段模拟简历并生成推荐报告。首个注册账号具有数据管理权限。浏览岗位和市场分析无需注册。
 
-本机使用 Ollama 0.40.25，只保留 Qwen3.5 4B。新环境可执行 `ollama pull qwen3.5:4b-q4_K_M` 后刷新页面。模型选择器只显示已安装且已配置的本地模型，候选列表仅包含 4B 与通过 LOCAL_MODEL 指定的模型，不再列出已取消的 9B。若今后配置第二款本地模型，可在本次页面会话内切换并选择「接续复核」，让新模型读取同一岗位的上一份分析，不会向云端传递旧分析。
+关闭最后一个职镜网页后，服务约 30 秒后自动停止。也可在控制窗口点击“停止服务并退出”。关闭服务会保留已保存的个人数据。
 
-本地试测命令为 `.\.venv\Scripts\python.exe scripts/eval_local.py qwen3.5:4b-q4_K_M`。脚本用三条固定招聘要求测试 JSON 结构、指定技能词是否原文出现、日薪字段和耗时，结果保存在 data/processed。该提示与页面解读不同。三条输出均可解析，但其中一条将提示词表误作岗位技能。小样本不能用来推断通用准确率。旧 8B 在同一输出预算下未返回有效 JSON。9B 下载已取消，未做对照测试。
+<a id="manual-data"></a>
 
-本地 Ollama 地址为 http://127.0.0.1:11434 ，可用进程环境变量 LOCAL_MODEL 指定其他支持关闭思考输出的本地对话模型。云端为可选的 OpenAI 兼容 Chat Completions 接口。需要在启动前设置 CLOUD_BASE_URL（HTTPS 地址，含版本路径，不含 /chat/completions）、CLOUD_MODEL 和 CLOUD_API_KEY。不要提交密钥。仅配置后手动切到云端并点击生成才会发出请求，可能产生费用。未使用付费接口做真实调用验证。
+## 4. 手动准备数据
 
-推荐报告的追问固定使用本机模型，附带最多前三个候选岗位的原文片段、重合技能及最近两轮问答，不附加简历全文。报告中的岗位若已移出当前数据版本会自动跳过；全部移出时会提示重新生成报告。切勿在问题中输入敏感信息。每次生成后请求卸载模型以节省显存。
+源码不含招聘原始文件和预建数据库。默认由 [下载脚本](scripts/fetch_data.py) 获取固定版本并校验 SHA-256。若网络受限或数据源要求登录，可在有访问权限的环境下载以下三个文件，复制到项目的 `data\raw\research\` 目录。目录不存在时请先创建。
 
-## 当前范围
+| 文件来源 | 保存时使用的文件名 |
+| --- | --- |
+| [Job Radar 岗位快照](https://github.com/lijiaqi-AI-Product-Manager/job_radar/releases/download/data-latest/3e917a77090ac484b9d0-jobs.db.gz) | `3e917a77090ac484b9d0-jobs.db.gz` |
+| [Job Radar 招聘正文](https://github.com/lijiaqi-AI-Product-Manager/job_radar/releases/download/data-latest/bc590ba52a37c10ebd49-jd_text.rows.jsonl.xz) | `bc590ba52a37c10ebd49-jd_text.rows.jsonl.xz` |
+| [Kaggle 历史薪资样本](https://www.kaggle.com/datasets/jeanshendev/boss-zhipin-sample-data) | 将下载的完整 ZIP 包命名为 `boss.zip` |
 
-本机已验证三份原始文件校验、独立目录全量重建、前端编译、36 项自动化测试（其中一项依赖 12 月 22 日快照，缺失时跳过）、Edge 浏览器流程和本地 4B 两轮追问。支持按批次更新，不提供实时全网招聘数据。数据读取与版本发布通过读写锁协调，版本写入会等待进行中的查询结束。技能聚类为无监督探索，分组随数据版本变化；推荐为词典和 TF-IDF 基线，结果需人工核实。未进行公网部署、大规模并发压测、真实付费接口调用或全新机器联网安装验证。课程分工与 AI 使用见[开发记录](docs/数据库与验收.md)。
+保留压缩格式，**不要解压这三个数据文件**。放好后重新运行 `.\setup.cmd`。若上游已撤下固定快照，需要取得校验值一致的原始文件。把其他版本改成同名文件无法通过校验。
+
+## 5. 可选功能与数据保存
+
+### 本地大模型
+
+只有岗位智能解读和推荐报告追问需要模型。如需使用，请安装并启动 [Ollama](https://ollama.com/download/windows)，在 PowerShell 中下载默认模型。
+
+```powershell
+ollama pull qwen3.5:4b-q4_K_M
+ollama list
+```
+
+确认列表中出现该模型后刷新职镜网页。应用通过 `http://127.0.0.1:11434` 连接 Ollama。关闭职镜不会停止独立运行的 Ollama 服务。
+
+### 数据目录
+
+| 路径 | 内容 |
+| --- | --- |
+| `data\processed\career.duckdb` | 由安装脚本生成的基础分析库 |
+| `data\processed\feeds\` | 后续下载并构建的招聘快照 |
+| `%LOCALAPPDATA%\CareerLens\personal.sqlite3` | 本机账号、简历、推荐历史和投递记录 |
+| `%LOCALAPPDATA%\CareerLens\updates.duckdb` | 手动导入记录及数据版本信息 |
+
+管理员可在“求职中心 → 数据更新”中预览、发布或切换数据版本。备份前先退出服务。若要保留个人记录和已发布版本，请同时备份 `%LOCALAPPDATA%\CareerLens\` 与项目中的 `data\processed\`。简历和备注以明文存储，请勿将个人数据库打包分享。
+
+<a id="troubleshooting"></a>
+
+## 6. 常见问题
+
+| 现象 | 处理方法 |
+| --- | --- |
+| 启动时缺少 `.venv\Scripts\python.exe` | 确认 `python --version` 正常，在项目根目录运行 `.\setup.cmd`。 |
+| 出现 `Unexpected snapshot` 或 `Unexpected download` | 检查报错指向的数据文件。将校验失败的文件移出输入目录，再按第 4 节准备同版文件。 |
+| 找不到 `data/processed/career.duckdb` | 停止正在运行的实例，检查数据校验是否成功，重新运行安装脚本。 |
+| 前端安装失败或缺少 `web/dist/index.html` | 检查 npm 网络连接，依次执行 `npm.cmd --prefix web ci` 和 `npm.cmd --prefix web run build`。若首次安装曾中断，请再运行 `.\setup.cmd` 完成测试。 |
+| 无法访问网页 | 确认控制窗口仍在运行。若提示端口冲突，执行 `Get-NetTCPConnection -LocalPort 8765 -State Listen` 查看占用情况。 |
+| 无法选择本地模型 | 确认 Ollama 已启动，且 `ollama list` 列出了默认模型。 |
+
+## 7. 维护与测试
+
+修改代码后，可在项目根目录分别运行后端测试和前端构建。仅修改网页时，完成前端构建后重新打开页面即可。
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -v
+npm.cmd --prefix web run build
+```
+
+后端入口为 [api.py](api.py)，桌面启动逻辑见 [launcher.py](launcher.py)，数据构建逻辑见 [scripts/build_data.py](scripts/build_data.py)。前端源码位于 [web](web/)，数据库表和视图定义位于 [sql](sql/)。
